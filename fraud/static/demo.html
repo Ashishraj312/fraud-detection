@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud detection demo</title>
+<style>
+:root{--ink:#14213a;--soft:#56627a;--line:#d8deea;--bg:#f3f5fa;--card:#fff;--accent:#1d4fd8;--bad:#b3261e;--badbg:#fdecea;--ok:#17693a;--okbg:#e6f4ea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:36px 20px 48px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 12px}
+p{margin:0}.lead{color:var(--soft);max-width:62ch;margin-bottom:26px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.pay{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.pay:hover{border-color:var(--accent)}
+.pay[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:#f1f5ff}
+.pay b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pay span{color:var(--soft);font-size:14px;text-align:right;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #8fb0ff;outline-offset:2px}
+label{display:block;font-weight:600;margin-bottom:4px}
+.row{display:flex;gap:10px;align-items:end;margin:16px 0 0;flex-wrap:wrap}
+input{font:inherit;padding:9px 11px;border:1px solid #97a3ba;border-radius:8px;width:150px}
+.go{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:10px 18px;cursor:pointer}
+.go:hover{background:#173fae}.go:disabled{opacity:.55;cursor:default}
+.verdict{border-radius:8px;padding:14px 16px;margin-bottom:22px}
+.verdict strong{display:block;font-size:21px;line-height:1.3}
+.bad{background:var(--badbg);color:var(--bad)}.ok{background:var(--okbg);color:var(--ok)}
+.meter{position:relative;height:14px;border-radius:7px;background:#e4e8f1;margin:8px 0 30px}
+.fill{height:100%;border-radius:7px;min-width:4px}
+.cut{position:absolute;top:-4px;height:22px;width:2px;background:var(--ink)}
+.cut span{position:absolute;top:23px;left:0;transform:translateX(-50%);white-space:nowrap;font-size:13px;color:var(--soft)}
+.score{display:flex;justify-content:space-between;font-weight:600;font-variant-numeric:tabular-nums}
+.why{margin-bottom:11px;font-size:15px}
+.why div{height:7px;border-radius:4px;background:var(--bad);margin-top:3px}
+.truth{border-top:1px solid var(--line);margin-top:20px;padding-top:16px}
+.note{color:var(--soft);font-size:14px;margin-top:14px}
+@media(max-width:780px){.grid{grid-template-columns:minmax(0,1fr)}h1{font-size:25px}main{padding-top:24px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Is this payment fraud?</h1>
+  <p class="lead">Pick a payment and let the model check it. It learned from 413,378 older payments and has never seen the ones below.</p>
+  <div class="grid">
+    <section class="panel" aria-labelledby="h-pay">
+      <h2 id="h-pay">Payments</h2>
+      <div id="list">Loading payments…</div>
+      <form class="row" id="form">
+        <div><label for="amount">Amount ($)</label><input id="amount" type="number" min="0.01" step="any" required></div>
+        <button class="go" id="go" disabled>Check payment</button>
+      </form>
+      <p class="note">Change the amount to see how the score reacts. These payments were picked to show every outcome, including mistakes. In the real data only 3.5% are fraud.</p>
+    </section>
+    <section class="panel" id="result" aria-live="polite">
+      <h2>Result</h2><p class="note">Choose a payment, then press Check payment.</p>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const money = n => '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const NAMES = {TransactionAmt: 'Payment amount', amt_log: 'Payment amount', amt_cents: 'Cents in the amount', hour: 'Time of day',
+  n_missing: 'How much information is missing', dist1: 'Distance (dist1)', dist2: 'Distance (dist2)',
+  P_emaildomain_freq: "How common the buyer's email domain is", R_emaildomain_freq: "How common the recipient's email domain is",
+  DeviceInfo_freq: 'How common the device is', addr1_freq: 'How common the billing region is', addr2_freq: 'How common the billing country is'};
+function plain(f) {
+  if (NAMES[f]) return NAMES[f];
+  let m;
+  if (/^C\d+$/.test(f)) return `Activity count linked to the card (${f})`;
+  if (/^D\d+$/.test(f)) return `Time since earlier activity (${f})`;
+  if ((m = f.match(/^(card\d)_freq$/))) return `How common this card detail is (${m[1]})`;
+  if ((m = f.match(/^M\d_(.+)$/))) return `Match check on details (${f})`;
+  if ((m = f.match(/^ProductCD_(.+)$/))) return `Product type ${m[1]}`;
+  if ((m = f.match(/^card[46]_(.+)$/))) return `Card type: ${m[1]}`;
+  if ((m = f.match(/^DeviceType_(.+)$/))) return `Device type: ${m[1]}`;
+  return f;
+}
+let samples = [], current = null, request = 0;
+
+function choose(i) {
+  current = i; request++;
+  [...$('list').children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+  $('amount').value = Number(samples[i].payment.TransactionAmt.toFixed(2));
+  $('go').disabled = false;
+  $('result').replaceChildren(el('h2', '', 'Result'), el('p', 'note', 'Press Check payment to score it.'));
+}
+
+function show(r, actual, changed) {
+  const box = $('result'); box.replaceChildren(el('h2', '', 'Result'));
+  const v = el('div', 'verdict ' + (r.flagged ? 'bad' : 'ok'));
+  v.append(el('strong', '', r.flagged ? 'Flagged as possible fraud' : 'Looks fine, not flagged'),
+           el('span', '', r.flagged ? 'A real system could block it or ask for extra verification.' : 'The payment would go through.'));
+  const s = el('div', 'score'); s.append(el('span', '', 'Risk score'), el('span', '', r.risk_score.toFixed(3)));
+  const m = el('div', 'meter'), f = el('div', 'fill'), c = el('div', 'cut');
+  f.style.width = r.risk_score * 100 + '%'; f.style.background = r.flagged ? 'var(--bad)' : 'var(--ok)';
+  c.style.left = r.threshold * 100 + '%'; c.append(el('span', '', `Flag above ${r.threshold.toFixed(2)}`)); m.append(f, c);
+  box.append(v, s, m, el('h2', '', 'What raised the score'));
+  const top = r.reasons.length ? r.reasons[0].impact : 1;
+  if (!r.reasons.length) box.append(el('p', 'note', 'Nothing raised it.'));
+  r.reasons.forEach(x => { const w = el('div', 'why', plain(x.feature)), b = el('div'); b.style.width = x.impact / top * 100 + '%'; w.append(b); box.append(w); });
+  const t = el('div', 'truth'); t.append(el('h2', '', 'What it really was'));
+  t.append(el('p', '', changed ? 'You changed the amount, so there is no known answer for this version.'
+    : actual ? (r.flagged ? 'Fraud. The model caught it.' : 'Fraud. The model missed it.')
+             : (r.flagged ? 'Genuine. This was a false alarm.' : 'Genuine. The model was right.')));
+  box.append(t);
+  // On narrow screens the result sits below the list, so bring it into view.
+  if (matchMedia('(max-width:780px)').matches) {
+    box.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+  }
+}
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (current === null) return;
+  const s = samples[current], amount = Number($('amount').value), id = ++request;
+  const changed = Math.abs(amount - Number(s.payment.TransactionAmt.toFixed(2))) > 1e-9;
+  try {
+    const r = await fetch('score', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(changed ? {...s.payment, TransactionAmt: amount} : s.payment)});
+    if (!r.ok) throw new Error();
+    const data = await r.json();
+    if (id === request) show(data, s.actual_fraud, changed);
+  } catch {
+    if (id === request) $('result').replaceChildren(el('h2', '', 'Result'), el('p', '', 'The payment could not be checked. Make sure the server is running, then try again.'));
+  }
+});
+
+fetch('samples').then(r => r.json()).then(data => {
+  samples = data;
+  if (!data.length) { $('list').textContent = 'No sample payments yet. Run: python -m fraud.samples'; return; }
+  $('list').replaceChildren(...data.map(({payment: p}, i) => {
+    const b = el('button', 'pay'); b.type = 'button'; b.setAttribute('aria-pressed', false);
+    b.append(el('b', '', money(p.TransactionAmt)),
+             el('span', '', [p.card4, p.card6, p.P_emaildomain].filter(Boolean).join(', ') || 'Few details given'));
+    b.onclick = () => choose(i); return b;
+  }));
+}).catch(() => { $('list').textContent = 'Could not load payments. Make sure the server is running, then refresh.'; });
+</script>
+</body>
+</html>

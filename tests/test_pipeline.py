@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from fraud import api, train
+from fraud import api, samples, train
 from fraud.data import CATEGORICAL, NUMERIC, TARGET, TIME, load, time_split
 from fraud.evaluate import report, threshold_at_fpr
 from fraud.features import FeatureBuilder
@@ -95,3 +95,17 @@ def test_api_accepts_minimal_and_rejects_bad_input(trained, monkeypatch):
     assert client.post("/score", json={**ok, "TransactionAmt": -5}).status_code == 422
     assert client.post("/score", json={**ok, "typo": 1}).status_code == 422
     assert client.post("/score", json={"TransactionAmt": 50}).status_code == 422
+
+
+def test_demo_page_and_samples(trained, data_dir, monkeypatch):
+    out, _ = trained
+    monkeypatch.setenv("MODEL_PATH", str(out / "models/model.joblib"))
+    api.bundle.cache_clear()
+    client = TestClient(api.app)
+    assert client.get("/samples").json() == []
+    samples.main(data_dir, out / "models")
+    picked = client.get("/samples").json()
+    assert picked
+    for s in picked:
+        assert client.post("/score", json=s["payment"]).status_code == 200
+    assert "Fraud" in client.get("/").text

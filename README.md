@@ -60,7 +60,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest
 .venv/bin/python -m fraud.train
 .venv/bin/python -m fraud.nn
+.venv/bin/python -m fraud.samples
 .venv/bin/uvicorn fraud.api:app
 ```
 
-Then open http://127.0.0.1:8000/docs to try the API.
+Then open http://127.0.0.1:8000 for the demo page, or http://127.0.0.1:8000/docs for the API.

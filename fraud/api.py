@@ -1,12 +1,18 @@
-"""Score one transaction:  uvicorn fraud.api:app"""
+"""Score one transaction:  uvicorn fraud.api:app
+
+The demo page is at / and the API docs are at /docs.
+"""
+import json
 import os
 from functools import lru_cache
+from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
 import xgboost as xgb
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from .data import CATEGORICAL, HIGH_CARDINALITY, NUMERIC, TIME
@@ -40,7 +46,22 @@ class Result(BaseModel):
 
 @lru_cache
 def bundle():
-    return joblib.load(os.getenv("MODEL_PATH", "models/model.joblib"))
+    return joblib.load(model_path())
+
+
+def model_path():
+    return Path(os.getenv("MODEL_PATH", "models/model.joblib"))
+
+
+@app.get("/", include_in_schema=False)
+def demo():
+    return FileResponse(Path(__file__).parent / "static" / "demo.html")
+
+
+@app.get("/samples", include_in_schema=False)
+def samples():
+    path = model_path().with_name("samples.json")
+    return json.loads(path.read_text()) if path.exists() else []
 
 
 @app.get("/health")
