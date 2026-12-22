@@ -14,7 +14,7 @@ FREQUENCY = [f"{c}_freq" for c in HIGH_CARDINALITY]
 NUMERIC_OUT = NUMERIC + ENGINEERED + FREQUENCY
 
 
-def _key(series: pd.Series) -> pd.Series:
+def as_key(series: pd.Series) -> pd.Series:
     """Text form of an ID so that 150, 150.0 and "150" all match."""
     def one(v):
         if pd.isna(v):
@@ -29,7 +29,7 @@ class FeatureBuilder(BaseEstimator, TransformerMixin):
     def fit(self, X, y=None):
         # How common each card, address or email domain was in training.
         self.freq_ = {
-            c: _key(X[c]).value_counts(normalize=True).to_dict() for c in HIGH_CARDINALITY
+            c: as_key(X[c]).value_counts(normalize=True).to_dict() for c in HIGH_CARDINALITY
         }
         return self
 
@@ -44,7 +44,7 @@ class FeatureBuilder(BaseEstimator, TransformerMixin):
         out["n_missing"] = X.isna().sum(axis=1).astype("float32")
         for c in HIGH_CARDINALITY:
             # Values never seen in training get 0, a signal in itself.
-            out[f"{c}_freq"] = _key(X[c]).map(self.freq_[c]).fillna(0).astype("float32")
+            out[f"{c}_freq"] = as_key(X[c]).map(self.freq_[c]).fillna(0).astype("float32")
         for c in CATEGORICAL:
             out[c] = X[c].astype(object).where(X[c].notna(), "missing").astype(str)
         return out

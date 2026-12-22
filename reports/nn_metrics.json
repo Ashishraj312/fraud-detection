@@ -1,0 +1,73 @@
+{
+  "chosen_config": "wide_regularised",
+  "configs": {
+    "small": {
+      "hidden": [
+        128,
+        64
+      ],
+      "dropout": 0.2,
+      "lr": 0.001,
+      "weight_decay": 0.0001,
+      "validation_pr_auc": 0.5417784305243527,
+      "best_epoch": 16
+    },
+    "wide": {
+      "hidden": [
+        512,
+        256
+      ],
+      "dropout": 0.3,
+      "lr": 0.001,
+      "weight_decay": 0.001,
+      "validation_pr_auc": 0.5469006441166402,
+      "best_epoch": 9
+    },
+    "wide_regularised": {
+      "hidden": [
+        512,
+        256
+      ],
+      "dropout": 0.5,
+      "lr": 0.0005,
+      "weight_decay": 0.01,
+      "validation_pr_auc": 0.561366974221946,
+      "best_epoch": 30
+    }
+  },
+  "parameters": 298763,
+  "validation_pr_auc": {
+    "xgboost": 0.5957566648288022,
+    "pytorch_net": 0.561366974221946,
+    "average_of_both": 0.6113256981256412
+  },
+  "test": {
+    "xgboost": {
+      "pr_auc": 0.5175103497231005,
+      "roc_auc": 0.9054040653857968,
+      "recall": 0.4745377878689588,
+      "precision": 0.537669974274164,
+      "false_positive_rate": 0.014713794474724555,
+      "fraud_amount_caught": 0.4118760170853464,
+      "threshold": 0.1913706362247467
+    },
+    "pytorch_net": {
+      "pr_auc": 0.4452507264646022,
+      "roc_auc": 0.8746676234341735,
+      "recall": 0.43399286409341553,
+      "precision": 0.4910091743119266,
+      "false_positive_rate": 0.01622260169828534,
+      "fraud_amount_caught": 0.3219129623615405,
+      "threshold": 0.28427669405937195
+    },
+    "average_of_both": {
+      "pr_auc": 0.514145960283573,
+      "roc_auc": 0.9077977267557923,
+      "recall": 0.49367499189101527,
+      "precision": 0.5474820143884892,
+      "false_positive_rate": 0.014713794474724555,
+      "fraud_amount_caught": 0.39823898811244285,
+      "threshold": 0.22443735599517822
+    }
+  }
+}
