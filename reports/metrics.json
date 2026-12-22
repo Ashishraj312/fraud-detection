@@ -1,0 +1,53 @@
+{
+  "data": {
+    "train": {
+      "rows": 413378,
+      "fraud_rate": 0.03516878014795175
+    },
+    "val": {
+      "rows": 88581,
+      "fraud_rate": 0.03434145019812375
+    },
+    "test": {
+      "rows": 88581,
+      "fraud_rate": 0.03480430340592226
+    }
+  },
+  "target_fpr": 0.01,
+  "validation_pr_auc": {
+    "logistic_regression": 0.29649709096988053,
+    "xgboost": 0.5957566648288022,
+    "xgboost_weighted": 0.5667555364009234
+  },
+  "chosen_model": "xgboost",
+  "trees_used": 1094,
+  "test": {
+    "logistic_regression": {
+      "pr_auc": 0.21542928179259846,
+      "roc_auc": 0.8206733938885634,
+      "recall": 0.16736944534544276,
+      "precision": 0.3449197860962567,
+      "false_positive_rate": 0.011462256427050925,
+      "fraud_amount_caught": 0.09881844129130211,
+      "threshold": 0.8988091349601746
+    },
+    "xgboost": {
+      "pr_auc": 0.5175103497231005,
+      "roc_auc": 0.9054040653857968,
+      "recall": 0.4745377878689588,
+      "precision": 0.537669974274164,
+      "false_positive_rate": 0.014713794474724555,
+      "fraud_amount_caught": 0.4118760170853464,
+      "threshold": 0.1913706362247467
+    },
+    "xgboost_weighted": {
+      "pr_auc": 0.4941049653308026,
+      "roc_auc": 0.8911576457883316,
+      "recall": 0.45313006811547196,
+      "precision": 0.5660453808752026,
+      "false_positive_rate": 0.012526608809562797,
+      "fraud_amount_caught": 0.3630897857077878,
+      "threshold": 0.6380167007446289
+    }
+  }
+}
